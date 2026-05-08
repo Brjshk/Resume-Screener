@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Resume Screener</title>
+
+  <style>
+    /* =============================================
+       RESET & BASE
+    ============================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f4f5f7;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    /* =============================================
+       HEADER
+    ============================================= */
+    header {
+      background: #1e3a5f;
+      color: #fff;
+      padding: 28px 24px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    header p.tagline {
+      margin-top: 6px;
+      font-size: 1rem;
+      color: #a8c7e8;
+    }
+
+    /* =============================================
+       MAIN LAYOUT
+    ============================================= */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+
+    /* =============================================
+       INPUT SECTION — two-column textarea layout
+    ============================================= */
+    .input-section {
+      display: flex;
+      gap: 20px;
+    }
+
+    .input-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-panel label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #1e3a5f;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .input-panel textarea {
+      width: 100%;
+      height: 320px;
+      padding: 14px;
+      border: 1px solid #cdd5df;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      resize: vertical;
+      background: #fff;
+      color: #1a1a2e;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-panel textarea:focus {
+      border-color: #1e3a5f;
+    }
+
+    /* =============================================
+       SCORE BUTTON
+    ============================================= */
+    .action-section {
+      margin-top: 24px;
+      text-align: center;
+    }
+
+    .btn-score {
+      background: #1e3a5f;
+      color: #fff;
+      border: none;
+      padding: 14px 48px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn-score:hover {
+      background: #16304f;
+    }
+
+    .btn-score:active {
+      transform: scale(0.98);
+    }
+
+    /* =============================================
+       RESULTS SECTION
+    ============================================= */
+    .results-section {
+      margin-top: 40px;
+    }
+
+    .results-section h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #1e3a5f;
+      margin-bottom: 16px;
+      border-bottom: 2px solid #dde3ed;
+      padding-bottom: 8px;
+    }
+
+    /* Placeholder shown before scoring is triggered */
+    .results-placeholder {
+      background: #fff;
+      border: 1px dashed #cdd5df;
+      border-radius: 8px;
+      padding: 48px 24px;
+      text-align: center;
+      color: #8a97a8;
+      font-size: 0.95rem;
+    }
+
+    /* =============================================
+       RESULTS TOOLBAR — summary chips + export btn
+    ============================================= */
+    .results-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .results-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .summary-chip {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .summary-chip.strong { background: #d4edda; color: #1a7f4b; }
+    .summary-chip.maybe  { background: #fff3cd; color: #856404; }
+    .summary-chip.skip   { background: #f8d7da; color: #842029; }
+
+    .summary-total {
+      font-size: 0.85rem;
+      color: #6c7a89;
+      margin-left: 4px;
+    }
+
+    .btn-export {
+      background: #fff;
+      color: #1e3a5f;
+      border: 1.5px solid #1e3a5f;
+      padding: 8px 20px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .btn-export:hover {
+      background: #1e3a5f;
+      color: #fff;
+    }
+
+    /* =============================================
+       RESUME CARDS
+    ============================================= */
+    .resume-card {
+      background: #fff;
+      border: 1px solid #dde3ed;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 18px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+
+    .card-header:hover { background: #f7f9fc; }
+
+    .card-checkbox {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      cursor: pointer;
+      accent-color: #1e3a5f;
+    }
+
+    .card-rank {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #6c7a89;
+      min-width: 28px;
+    }
+
+    .card-name-block {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1a1a2e;
+    }
+
+    .card-company {
+      font-size: 0.8rem;
+      color: #6c7a89;
+      margin-top: 2px;
+    }
+
+    .card-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tier-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .score-badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .expand-icon {
+      font-size: 0.7rem;
+      color: #aab4be;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+
+    /* =============================================
+       CARD DETAIL (expandable)
+    ============================================= */
+    .card-detail {
+      display: none;
+      padding: 0 18px 18px;
+      border-top: 1px solid #eef1f6;
+    }
+
+    .card-detail.open { display: block; }
+
+    .detail-grid {
+      display: flex;
+      gap: 32px;
+      margin-top: 16px;
+    }
+
+    .detail-col {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .detail-col h4 {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #6c7a89;
+      margin-bottom: 8px;
+    }
+
+    /* =============================================
+       SKILL CHIPS
+    ============================================= */
+    .skills-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .skill-chip {
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .skill-chip.matched { background: #d4edda; color: #155724; }
+    .skill-chip.missing { background: #f8d7da; color: #721c24; }
+
+    .no-skills {
+      font-size: 0.82rem;
+      color: #aab4be;
+      font-style: italic;
+    }
+
+    /* =============================================
+       INFO TABLE inside card detail
+    ============================================= */
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .info-table td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #f0f2f5;
+      vertical-align: top;
+    }
+
+    .info-table td:first-child {
+      color: #6c7a89;
+      white-space: nowrap;
+      width: 44%;
+    }
+
+    .score-total-row td {
+      border-top: 2px solid #dde3ed;
+      padding-top: 8px;
+    }
+
+    /* =============================================
+       RESPONSIVE — stack on mobile
+    ============================================= */
+    @media (max-width: 700px) {
+      .input-section {
+        flex-direction: column;
+      }
+
+      .input-panel textarea {
+        height: 220px;
+      }
+
+      header h1 {
+        font-size: 1.5rem;
+      }
+
+      .detail-grid {
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .card-badges {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =============================================
+       HEADER
+  ============================================= -->
+  <header>
+    <h1>AI Resume Screener</h1>
+    <p class="tagline">Smart resume scoring for Indian HR teams</p>
+  </header>
+
+  <!-- =============================================
+       MAIN CONTENT
+  ============================================= -->
+  <main>
+
+    <!-- INPUT: Job Description + Resumes -->
+    <section class="input-section" aria-label="Input panels">
+
+      <!-- Left panel: Job Description -->
+      <div class="input-panel">
+        <label for="jd-input">Paste Job Description Here</label>
+        <textarea
+          id="jd-input"
+          placeholder="Example:
+
+Role: Senior Backend Engineer
+Location: Bangalore / Pune
+Experience: 4–7 years
+
+Required Skills:
+- Python, Django, REST APIs
+- PostgreSQL, Redis
+- AWS or GCP
+- Docker, Kubernetes
+
+Nice to Have:
+- Kafka, Celery
+- Experience at a product startup
+
+Package: Up to 28 LPA"
+        ></textarea>
+      </div>
+
+      <!-- Right panel: Resumes -->
+      <div class="input-panel">
+        <label for="resumes-input">Paste Resumes Here</label>
+        <textarea
+          id="resumes-input"
+          placeholder="Separate each resume with three dashes ---
+
+Example:
+
+Rohit Kumar
+rohit.kumar@email.com | 9876543210
+Bangalore
+
+Experience: 5 years
+Current Company: Razorpay
+Skills: Python, Django, PostgreSQL, Redis, Docker, AWS
+Education: B.Tech – NIT Trichy
+
+---
+
+Priya Sharma
+priya.sharma@email.com | 9123456780
+Pune
+
+Experience: 3 years
+Current Company: Infosys
+Skills: Java, Spring Boot, MySQL, REST APIs
+Education: B.E – VIT Vellore"
+        ></textarea>
+      </div>
+
+    </section>
+
+    <!-- SCORE BUTTON -->
+    <section class="action-section" aria-label="Score action">
+      <button class="btn-score" id="score-btn" type="button">
+        Score Resumes
+      </button>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="results-section" aria-label="Screening results">
+      <h2>Screening Results</h2>
+
+      <!-- Placeholder until scoring is implemented -->
+      <div class="results-placeholder" id="results-placeholder">
+        Paste a job description and resumes above, then click <strong>Score Resumes</strong> to see ranked results here.
+      </div>
+
+      <!-- Scored resume cards will be injected here by JavaScript -->
+      <div id="results-container"></div>
+    </section>
+
+  </main>
+
+  <script>
+    // =============================================
+    // SCORING FORMULA
+    // Total: 100 points, broken into three components:
+    //
+    //   Skill Overlap  (60 pts)
+    //     = 60 × (# JD skills found in resume ÷ total JD skills)
+    //
+    //   Experience     (25 pts)
+    //     Full  25 pts — candidate's years fall within the JD range
+    //     Half  12 pts — within 2 years outside the range (partial credit)
+    //     Zero   0 pts — more than 2 years out, or no experience found
+    //
+    //   Location       (15 pts)
+    //     Full  15 pts — resume city matches JD city (case-insensitive)
+    //     Zero   0 pts — mismatch or not detected
+    //
+    // To adjust weights, edit WEIGHTS below. Values should sum to 100.
+    // =============================================
+
+    const WEIGHTS = {
+      skills:     60,
+      experience: 25,
+      location:   15,
+    };
+
+    // =============================================
+    // KNOWN TECH SKILLS DICTIONARY
+    // Add new skills here to extend detection coverage.
+    // =============================================
+    const KNOWN_SKILLS = [
+      // Languages
+      'Python', 'Java', 'JavaScript', 'TypeScript', 'Go', 'Golang',
+      'C++', 'C#', 'Ruby', 'Rust', 'Kotlin', 'Swift', 'PHP', 'Scala', 'R',
+      // Frontend
+      'React', 'Angular', 'Vue', 'HTML', 'CSS', 'SASS', 'Redux',
+      'Next.js', 'Nuxt', 'Svelte', 'jQuery',
+      // Backend
+      'Node.js', 'Django', 'Flask', 'FastAPI', 'Spring Boot', 'Spring',
+      'Express', 'Laravel', 'Rails', 'ASP.NET',
+      // Databases
+      'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Cassandra', 'DynamoDB',
+      'SQLite', 'Oracle', 'MSSQL', 'Elasticsearch',
+      // Cloud
+      'AWS', 'GCP', 'Azure', 'Firebase', 'Heroku', 'Vercel',
+      // DevOps
+      'Docker', 'Kubernetes', 'Terraform', 'Ansible', 'Jenkins',
+      'GitHub Actions', 'CI/CD', 'Linux', 'Nginx',
+      // Data / ML
+      'TensorFlow', 'PyTorch', 'Pandas', 'NumPy', 'Scikit-learn',
+      'Spark', 'Hadoop', 'Airflow', 'Kafka', 'RabbitMQ',
+      // APIs / Tools
+      'REST APIs', 'GraphQL', 'gRPC', 'Celery', 'Webpack', 'Git',
+      'Jira', 'Postman',
+      // Mobile
+      'React Native', 'Flutter', 'Android', 'iOS',
+    ];
+
+    // Indian cities recognised for location matching
+    const INDIAN_CITIES = [
+      'Bangalore', 'Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune',
+      'Chennai', 'Kolkata', 'Ahmedabad', 'Indore', 'Noida', 'Gurugram',
+      'Gurgaon', 'Jaipur', 'Chandigarh', 'Kochi', 'Bhubaneswar',
+      'Coimbatore', 'Nagpur', 'Surat',
+    ];
+
+    // =============================================
+    // JD PARSER
+    // Extracts skills, experience range, and location from the JD text.
+    // =============================================
+    function parseJD(text) {
+      // Skills: any known skill that appears in the JD
+      const skills = KNOWN_SKILLS.filter(skill =>
+        new RegExp('\\b' + escapeRegex(skill) + '\\b', 'i').test(text)
+      );
+
+      // Experience range: "4-7 years", "4–7 yrs", "4 to 7 years"
+      let expMin = null, expMax = null;
+      const rangeMatch = text.match(/(\d+)\s*[-–to]+\s*(\d+)\s*(?:years?|yrs?)/i);
+      if (rangeMatch) {
+        expMin = parseInt(rangeMatch[1], 10);
+        expMax = parseInt(rangeMatch[2], 10);
+      } else {
+        // "5+ years" → open-ended, treat upper bound as min + 5
+        const minOnlyMatch = text.match(/(\d+)\s*\+\s*(?:years?|yrs?)/i);
+        if (minOnlyMatch) {
+          expMin = parseInt(minOnlyMatch[1], 10);
+          expMax = expMin + 5;
+        }
+      }
+
+      // Location: first recognised Indian city in the JD
+      let location = null;
+      for (const city of INDIAN_CITIES) {
+        if (new RegExp('\\b' + city + '\\b', 'i').test(text)) {
+          location = city.toLowerCase();
+          break;
+        }
+      }
+
+      return { skills, expMin, expMax, location };
+    }
+
+    // =============================================
+    // RESUME PARSER
+    // Extracts structured fields from a single resume block.
+    // =============================================
+    function parseResume(text, jdSkills) {
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+      // Name — first line that looks like 2-3 proper-cased words
+      let name = 'Unknown';
+      for (const line of lines) {
+        if (/^[A-Z][a-zA-Z]+(?: [A-Z][a-zA-Z]+){1,2}$/.test(line)) {
+          name = line;
+          break;
+        }
+      }
+
+      // Email
+      const emailMatch = text.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+      const email = emailMatch ? emailMatch[0] : '';
+
+      // Phone — Indian 10-digit mobile (starts 6-9), optional +91 prefix
+      const phoneMatch = text.match(/(?:\+91[\s-]?)?[6-9]\d{9}/);
+      const phone = phoneMatch ? phoneMatch[0] : '';
+
+      // Years of experience — tries multiple common phrasings in priority order
+      let experience = null;
+      const expPatterns = [
+        /total\s+experience[:\s]+(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/i,
+        /experience[:\s]+(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/i,
+        /(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\s+(?:of\s+)?(?:experience|exp)/i,
+        /(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/i,
+      ];
+      for (const pattern of expPatterns) {
+        const m = text.match(pattern);
+        if (m) { experience = parseFloat(m[1]); break; }
+      }
+
+      // Skills — known skills present in this resume, plus any JD skills not already captured
+      const skills = KNOWN_SKILLS.filter(skill =>
+        new RegExp('\\b' + escapeRegex(skill) + '\\b', 'i').test(text)
+      );
+      jdSkills.forEach(skill => {
+        if (!skills.includes(skill) &&
+            new RegExp('\\b' + escapeRegex(skill) + '\\b', 'i').test(text)) {
+          skills.push(skill);
+        }
+      });
+
+      // Current company — looks for explicit labels first
+      let currentCompany = '';
+      const compMatch =
+        text.match(/current\s+(?:company|employer|organisation|organization)[:\s]+([^\n,]+)/i) ||
+        text.match(/currently\s+(?:working\s+at|at|employed\s+at)[:\s]+([^\n,]+)/i);
+      if (compMatch) currentCompany = compMatch[1].trim();
+
+      // Education — explicit label, then fallback to degree line
+      let education = '';
+      const eduMatch = text.match(/education[:\s]+([^\n]+)/i);
+      if (eduMatch) {
+        education = eduMatch[1].trim();
+      } else {
+        const degreeMatch = text.match(/(?:B\.?Tech|B\.?E\.?|M\.?Tech|MBA|MCA|BCA|B\.?Sc)[^\n]*/i);
+        if (degreeMatch) education = degreeMatch[0].trim();
+      }
+
+      // Location — first recognised Indian city in the resume
+      let location = null;
+      for (const city of INDIAN_CITIES) {
+        if (new RegExp('\\b' + city + '\\b', 'i').test(text)) {
+          location = city;
+          break;
+        }
+      }
+
+      return { name, email, phone, experience, skills, currentCompany, education, location };
+    }
+
+    // =============================================
+    // SCORING ENGINE
+    // Returns a total score and per-component breakdown.
+    // =============================================
+    function scoreResume(parsed, jd) {
+      let total = 0;
+      const breakdown = {};
+
+      // — Skill score (WEIGHTS.skills pts) —
+      let matchedSkills = [], missingSkills = [];
+      if (jd.skills.length > 0) {
+        matchedSkills = jd.skills.filter(skill =>
+          parsed.skills.some(s => s.toLowerCase() === skill.toLowerCase())
+        );
+        missingSkills = jd.skills.filter(s => !matchedSkills.includes(s));
+      }
+      const skillScore = jd.skills.length > 0
+        ? Math.round(WEIGHTS.skills * (matchedSkills.length / jd.skills.length))
+        : 0;
+      total += skillScore;
+      breakdown.skillScore    = skillScore;
+      breakdown.matchedSkills = matchedSkills;
+      breakdown.missingSkills = missingSkills;
+
+      // — Experience score (WEIGHTS.experience pts) —
+      let expScore = 0;
+      if (parsed.experience !== null && jd.expMin !== null) {
+        const inRange = parsed.experience >= jd.expMin &&
+                        (jd.expMax === null || parsed.experience <= jd.expMax);
+        if (inRange) {
+          expScore = WEIGHTS.experience;
+        } else {
+          // How many years outside the nearest boundary?
+          const distToMin = Math.abs(parsed.experience - jd.expMin);
+          const distToMax = jd.expMax !== null ? Math.abs(parsed.experience - jd.expMax) : Infinity;
+          const gap = Math.min(distToMin, distToMax);
+          if (gap <= 2) expScore = Math.round(WEIGHTS.experience * 0.5); // half credit
+        }
+      }
+      total += expScore;
+      breakdown.expScore = expScore;
+
+      // — Location score (WEIGHTS.location pts) —
+      let locScore = 0;
+      if (jd.location && parsed.location) {
+        const jdCity  = jd.location.toLowerCase();
+        const resCity = parsed.location.toLowerCase();
+        // Treat "Bangalore" and "Bengaluru" as identical
+        const sameCity = resCity === jdCity ||
+          (resCity.includes('bangal') && jdCity.includes('bangal'));
+        if (sameCity) locScore = WEIGHTS.location;
+      }
+      total += locScore;
+      breakdown.locScore = locScore;
+
+      return { total: Math.min(total, 100), breakdown };
+    }
+
+    // =============================================
+    // TIER CLASSIFICATION
+    // =============================================
+    function getTier(score) {
+      if (score >= 80) return { label: 'Strong Match', color: '#1a7f4b', bg: '#d4edda' };
+      if (score >= 50) return { label: 'Maybe',        color: '#856404', bg: '#fff3cd' };
+      return             { label: 'Skip',             color: '#842029', bg: '#f8d7da' };
+    }
+
+    // =============================================
+    // CSV EXPORT
+    // Exports only the candidates whose checkbox is ticked.
+    // =============================================
+    function exportCSV(results) {
+      const selected = results.filter((_, i) =>
+        document.getElementById('chk-' + i)?.checked
+      );
+      if (selected.length === 0) {
+        alert('No candidates selected. Tick the checkboxes on the cards you want to export.');
+        return;
+      }
+
+      const headers = [
+        'Rank', 'Name', 'Email', 'Phone', 'Experience (yrs)',
+        'Current Company', 'Education', 'Location',
+        'Score', 'Tier', 'Matched Skills', 'Missing Skills',
+      ];
+      const rows = selected.map(r => [
+        r.rank,
+        r.parsed.name,
+        r.parsed.email,
+        r.parsed.phone,
+        r.parsed.experience ?? '',
+        r.parsed.currentCompany,
+        r.parsed.education,
+        r.parsed.location ?? '',
+        r.score.total,
+        getTier(r.score.total).label,
+        r.score.breakdown.matchedSkills.join('; '),
+        r.score.breakdown.missingSkills.join('; '),
+      ]);
+
+      const csv = [headers, ...rows]
+        .map(row => row.map(cell => '"' + String(cell).replace(/"/g, '""') + '"').join(','))
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url  = URL.createObjectURL(blob);
+      const a    = Object.assign(document.createElement('a'), {
+        href: url, download: 'resume-shortlist.csv',
+      });
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =============================================
+    // UI RENDERER
+    // Builds and injects the results toolbar and resume cards.
+    // =============================================
+    function renderResults(results) {
+      const placeholder = document.getElementById('results-placeholder');
+      const container   = document.getElementById('results-container');
+
+      placeholder.style.display = 'none';
+      container.innerHTML = '';
+
+      if (results.length === 0) {
+        placeholder.style.display = '';
+        placeholder.textContent =
+          'No resumes could be parsed. Make sure each resume is separated by --- on its own line.';
+        return;
+      }
+
+      // Summary counts
+      const strongCount = results.filter(r => r.score.total >= 80).length;
+      const maybeCount  = results.filter(r => r.score.total >= 50 && r.score.total < 80).length;
+      const skipCount   = results.filter(r => r.score.total < 50).length;
+
+      // Toolbar
+      const toolbar = document.createElement('div');
+      toolbar.className = 'results-toolbar';
+      toolbar.innerHTML =
+        '<div class="results-summary">' +
+          '<span class="summary-chip strong">' + strongCount + ' Strong Match</span>' +
+          '<span class="summary-chip maybe">'  + maybeCount  + ' Maybe</span>' +
+          '<span class="summary-chip skip">'   + skipCount   + ' Skip</span>' +
+          '<span class="summary-total">' + results.length + ' total</span>' +
+        '</div>' +
+        '<button class="btn-export" id="btn-export">⬇ Export Shortlist CSV</button>';
+      container.appendChild(toolbar);
+      document.getElementById('btn-export').addEventListener('click', () => exportCSV(results));
+
+      // One card per resume
+      results.forEach((result, i) => {
+        const { parsed, score, rank } = result;
+        const tier = getTier(score.total);
+
+        const matchedHTML = score.breakdown.matchedSkills.length
+          ? score.breakdown.matchedSkills
+              .map(s => '<span class="skill-chip matched">✓ ' + escapeHtml(s) + '</span>')
+              .join('')
+          : '<span class="no-skills">None detected</span>';
+
+        const missingHTML = score.breakdown.missingSkills.length
+          ? score.breakdown.missingSkills
+              .map(s => '<span class="skill-chip missing">✗ ' + escapeHtml(s) + '</span>')
+              .join('')
+          : '<span class="no-skills">All JD skills matched!</span>';
+
+        const card = document.createElement('div');
+        card.className = 'resume-card';
+        card.innerHTML =
+          /* Card header — always visible */
+          '<div class="card-header" data-index="' + i + '">' +
+            '<input type="checkbox" class="card-checkbox" id="chk-' + i + '"' +
+              (score.total >= 80 ? ' checked' : '') +
+              ' title="Include in CSV export" onclick="event.stopPropagation()">' +
+            '<span class="card-rank">#' + rank + '</span>' +
+            '<div class="card-name-block">' +
+              '<span class="card-name">'    + escapeHtml(parsed.name) + '</span>' +
+              (parsed.currentCompany
+                ? '<span class="card-company">' + escapeHtml(parsed.currentCompany) + '</span>'
+                : '') +
+            '</div>' +
+            '<div class="card-badges">' +
+              '<span class="tier-badge" style="color:' + tier.color + ';background:' + tier.bg + '">' +
+                tier.label +
+              '</span>' +
+              '<span class="score-badge" style="background:' + tier.color + '">' +
+                score.total + '/100' +
+              '</span>' +
+            '</div>' +
+            '<span class="expand-icon">▶</span>' +
+          '</div>' +
+
+          /* Card detail — toggled open on click */
+          '<div class="card-detail" id="detail-' + i + '">' +
+            '<div class="detail-grid">' +
+
+              '<div class="detail-col">' +
+                '<h4>Matched Skills (' + score.breakdown.matchedSkills.length + ')</h4>' +
+                '<div class="skills-list">' + matchedHTML + '</div>' +
+                '<h4 style="margin-top:14px">Missing Skills (' + score.breakdown.missingSkills.length + ')</h4>' +
+                '<div class="skills-list">' + missingHTML + '</div>' +
+              '</div>' +
+
+              '<div class="detail-col">' +
+                '<h4>Candidate Info</h4>' +
+                '<table class="info-table">' +
+                  '<tr><td>Email</td><td>'      + (escapeHtml(parsed.email)       || '—') + '</td></tr>' +
+                  '<tr><td>Phone</td><td>'      + (escapeHtml(parsed.phone)       || '—') + '</td></tr>' +
+                  '<tr><td>Experience</td><td>' + (parsed.experience !== null ? parsed.experience + ' years' : '—') + '</td></tr>' +
+                  '<tr><td>Location</td><td>'   + (escapeHtml(parsed.location || '') || '—') + '</td></tr>' +
+                  '<tr><td>Education</td><td>'  + (escapeHtml(parsed.education)   || '—') + '</td></tr>' +
+                '</table>' +
+                '<h4 style="margin-top:14px">Score Breakdown</h4>' +
+                '<table class="info-table">' +
+                  '<tr><td>Skills (60 pts)</td><td>'     + score.breakdown.skillScore + ' pts</td></tr>' +
+                  '<tr><td>Experience (25 pts)</td><td>' + score.breakdown.expScore   + ' pts</td></tr>' +
+                  '<tr><td>Location (15 pts)</td><td>'   + score.breakdown.locScore   + ' pts</td></tr>' +
+                  '<tr class="score-total-row"><td><strong>Total</strong></td><td><strong>' + score.total + '/100</strong></td></tr>' +
+                '</table>' +
+              '</div>' +
+
+            '</div>' +
+          '</div>';
+
+        container.appendChild(card);
+
+        // Toggle expand / collapse
+        card.querySelector('.card-header').addEventListener('click', function () {
+          const detail = document.getElementById('detail-' + i);
+          const icon   = this.querySelector('.expand-icon');
+          const isOpen = detail.classList.toggle('open');
+          icon.textContent = isOpen ? '▼' : '▶';
+        });
+      });
+    }
+
+    // =============================================
+    // MAIN ENTRY POINT
+    // Called when the Score Resumes button is clicked.
+    // =============================================
+    document.getElementById('score-btn').addEventListener('click', function () {
+      const jdText      = document.getElementById('jd-input').value.trim();
+      const resumesText = document.getElementById('resumes-input').value.trim();
+
+      if (!jdText || !resumesText) {
+        alert('Please paste both a job description and at least one resume.');
+        return;
+      }
+
+      const jd = parseJD(jdText);
+
+      // Split on "---" — allow surrounding whitespace and blank lines
+      const rawResumes = resumesText
+        .split(/\n\s*---\s*\n/)
+        .map(r => r.trim())
+        .filter(Boolean);
+
+      // Parse and score every resume
+      const results = rawResumes.map((raw, i) => {
+        const parsed = parseResume(raw, jd.skills);
+        const score  = scoreResume(parsed, jd);
+        return { rank: i + 1, raw, parsed, score };
+      });
+
+      // Sort highest score first, then reassign ranks
+      results.sort((a, b) => b.score.total - a.score.total);
+      results.forEach((r, i) => { r.rank = i + 1; });
+
+      renderResults(results);
+    });
+
+    // =============================================
+    // UTILITIES
+    // =============================================
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+
+</body>
+</html>
